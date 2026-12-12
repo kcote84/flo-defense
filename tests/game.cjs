@@ -1,0 +1,97 @@
+// Exécution locale avec Node.js, sans dépendance.
+const assert=require('node:assert/strict');
+require('../sim.js');
+require('../rules.js');
+const G=globalThis.FD;
+const total=+(process.argv[2]||900);
+const bag=[];
+let different=new Set();
+const types={SACK:0,INT:0,FUMBLE:0,TFL:0};
+let blocks=0;
+for(let i=0;i<total;i++){
+  const f=i%3,p=Math.floor(i/3)%3,seed=(i*2083191197)>>>0;
+  const spot=i%9===0?1+i%10:i%7===0?87:25;
+  const result=G.simulate(f,p,seed,spot);
+  const {finish:r,frames,run,hits}=result;
+  assert.ok(r.type in types);
+  types[r.type]++;
+  const first=frames[0].players;
+  const middle=frames[Math.floor(frames.length/2)].players;
+  assert.equal(first.length,22);
+  assert.equal(first.filter(p=>p.def).length,11);
+  assert.ok(middle.every(a=>Number.isFinite(a.x+a.y)));
+  assert.ok(middle.slice(8,11).some((a,j)=>a.y-first[8+j].y>.5));
+  assert.ok(middle.slice(0,5).some((a,j)=>Math.abs(a.y-first[j].y)+Math.abs(a.x-first[j].x)>.03));
+  assert.equal(first.filter(x=>x.i===r.id)[0].def,true);
+  assert.ok(run?['TFL','FUMBLE'].includes(r.type):['SACK','INT','FUMBLE'].includes(r.type));
+  assert.ok(spot+r.delta>=0&&spot+r.delta<100);
+  if(r.type!=='INT')assert.ok(r.delta<0);
+  if(r.type==='INT'||r.type==='FUMBLE')assert.equal(frames.at(-1).carrier,r.id);
+  if(r.type==='SACK'||r.type==='TFL')assert.equal(frames.at(-1).players[run?6:5].stance,3);
+  blocks+=hits.filter(h=>!h.big).length;
+  different.add(middle.map(a=>a.x.toFixed(3)).join(','));
+  if(spot===25)bag.push({...result,frames:[],hits:[]});
+}
+assert.equal(different.size,total);
+assert.ok(blocks>total);
+assert.ok(Object.values(types).every(n=>n>0));
+const sample=G.simulate(2,1,4321);
+assert.deepEqual(sample.frames,G.simulate(2,1,4321).frames);
+console.log('Jeux',total,types,'Contacts OL',blocks);
+const stats={snaps:0,punts:0,drives:0,fg:0,score:0,safety:0};
+let max=0,empty=0;
+Math.random=G.rng(94187844);
+for(let i=0;i<300;i++){
+  let g=G.fresh(),n=0;
+  const q=new Set(),seen=new Set();
+  while(g.phase!=='final'){
+    assert.ok(++n<500);
+    q.add(g.q);
+    const t=(4-g.q)*900+g.clock;
+    if(g.phase==='call'){
+      assert.ok(g.down>=1&&g.down<=3&&g.spot>=1&&g.spot<100&&g.line>g.spot);
+      const x=bag[Math.floor(Math.random()*bag.length)];
+      const d=g.down;
+      const spot=g.spot;
+      const s=x.finish;
+      const delta=G.clamp(s.delta,-spot,99-spot);
+      G.settleDefense(g,{...x,finish:{...s,delta,safety:spot+delta<=0&&s.type!=='FUMBLE'}});
+      if(s.type==='INT'||s.type==='FUMBLE')assert.equal(g.next,'ko');
+      if(g.next==='call'){assert.equal(g.down,d+1);assert.ok(g.spot<spot)}
+    }else if(g.phase==='punt'){
+      assert.equal(g.down,4);
+      G.finishPunt(g);
+      assert.ok(g.ourBall>0&&g.ourBall<100);
+    }else{
+      const before=g.score;
+      G.advance(g);
+      if(g.phase==='offense'){
+        seen.add(g.report.kind);
+        assert.ok(['punt','int','lost','miss','downs','fg','expired'].includes(g.report.kind));
+        assert.equal(g.score-before,g.report.kind==='fg'?3:0);
+        assert.ok(g.report.text?.length);
+      }
+    }
+    assert.ok(g.clock<=900&&g.clock>=0);
+    assert.ok((4-g.q)*900+g.clock<=t);
+    assert.equal(g.periods.reduce((a,b)=>a+b),g.score);
+  }
+  assert.equal(q.size,4);
+  assert.equal(g.clock,0);assert.equal(g.q,4);
+  assert.equal(g.stats.snaps,g.stats.TFL+g.stats.SACK+g.stats.FUMBLE+g.stats.INT);
+  assert.equal(g.score,g.stats.fg*3+g.stats.safety*2);
+  for(const k of Object.keys(stats))stats[k]+=k==='score'?g.score:g.stats[k];
+  max=Math.max(max,g.score);empty+=Number(g.score===0);
+}
+console.log('Moyennes sur 300 matchs',Object.fromEntries(Object.entries(stats).map(([k,v])=>[k,+(v/300).toFixed(2)])),{max,empty});
+let s=G.fresh();
+for(let i=1;i<=3;i++){
+ G.settleDefense(s,{finish:{type:'SACK',delta:-5,safety:false,time:2.3}});
+ assert.equal(s.spot,25-i*5);assert.equal(s.line-s.spot,10+i*5);
+ G.advance(s);
+}
+assert.equal(s.phase,'punt');assert.equal(s.down,4);
+s=G.fresh();s.spot=3;
+G.settleDefense(s,{finish:{type:'TFL',delta:-3,safety:true,time:2.5}});
+assert.equal(s.score,2);assert.equal(s.next,'ko');
+console.log('OK');

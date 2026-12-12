@@ -1,0 +1,15 @@
+{
+ "name":"Flo Defense",
+ "short_name":"Flo Defense",
+ "description":"Du football arcade, du mauve et rien que des blitz.",
+ "start_url":"./",
+ "scope":"./",
+ "display":"standalone",
+ "theme_color":"#140d24",
+ "background_color":"#140d24",
+ "lang":"fr-CA",
+ "icons":[
+  {"src":"assets/app192.png","sizes":"192x192","type":"image/png"},
+  {"src":"assets/app512.png","sizes":"512x512","type":"image/png"}
+ ]
+}

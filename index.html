@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#140d24">
+<meta name="description" content="Trois formations. Rien que des blitz. Quatre quarts pour sauver la peau de KO. Un jeu de football arcade en français.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Flo Defense • Football arcade</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/app192.png">
+<link rel="manifest" href="game.webmanifest">
+<link rel="preload" href="assets/barlowcondensed900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="defs"><defs>
+<symbol id="ic-ball" viewBox="0 0 24 24"><g transform="rotate(-45 12 12)" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M1 12Q3 5 12 5T23 12Q20 19 12 19T1 12Z"/><path d="M6 7v10M18 7v10M9 12h6M11 10v4M14 10v4"/></g></symbol>
+<symbol id="ic-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></symbol>
+<symbol id="ic-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></symbol>
+<symbol id="ic-pause" viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z" fill="currentColor"/></symbol>
+<symbol id="ic-play" viewBox="0 0 24 24"><path d="M5 4Q5 2 7 3L21 11Q23 12 21 13L7 21Q5 22 5 20Z" fill="currentColor"/></symbol>
+<symbol id="ic-replay" viewBox="0 0 24 24"><path d="M3.5 10a9 9 0 1 1 .5 6M3.5 4v6h6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="m10 8 6 4-6 4z" fill="currentColor"/></symbol>
+<symbol id="ic-next" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="ic-tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="ic-bolt" viewBox="0 0 24 24"><path d="M10 1H21L14 10H20L5 23L9 14H3Z" fill="currentColor"/></symbol>
+<symbol id="ic-map" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 5l5 5m0-5-5 5m11 4 5 5m0-5-5 5M9 17C9 12 18 13 18 5m-3 2 3-3 3 3"/><circle cx="6" cy="18" r="2.5"/></g></symbol>
+</defs></svg>
+<main id="shell">
+<header class="mast">
+<h1 aria-label="Flo Defense">
+<svg viewBox="0 0 86 55" aria-hidden="true" class="wordball"><path d="M11 10H55L30 19H6ZM5 24H42L27 32H0ZM11 37H36L29 45H6Z" fill="#9860ee"/>
+<g transform="rotate(-32 54 27)"><path d="M23 27Q31 7 54 7T85 27Q77 47 54 47T23 27" stroke="#180f2a" stroke-width="3" fill="#ffca29"/>
+<path d="M35 14Q42 26 35 40M73 14Q66 26 73 40" stroke="#fff6e1" stroke-width="5" fill="none"/>
+<path d="M43 27H65M48 23v8M54 23v8M60 23v8" stroke="#261742" stroke-width="2.6" fill="none"/></g></svg>
+<span>Flo <b>Defense</b></span></h1>
+<div class="tools">
+<button class="icon" id="sound" aria-label="Couper le son" aria-pressed="true"><svg><use href="#ic-sound"/></svg></button>
+<button class="icon" id="pause" aria-label="Pause, statistiques et règles"><svg><use href="#ic-pause"/></svg></button>
+</div>
+</header>
+<div class="board">
+<div class="arena">
+<section class="scoreboard" aria-label="Tableau de pointage">
+<div class="score">
+<div class="team us"><img src="assets/helmet.svg" alt=""><span>Flo</span><strong id="floPts">0</strong></div>
+<div class="time"><span id="quarter">1er quart</span><strong id="time">15:00</strong></div>
+<div class="team them"><strong>0</strong><span>Rouges</span><img src="assets/red.svg" alt=""></div>
+</div>
+<div class="situation"><div><svg><use href="#ic-ball"/></svg><b id="situation">1er et 10</b></div>
+<div id="strip" aria-hidden="true"><i></i><b></b></div>
+<div id="where">ROU 25</div></div>
+</section>
+<section class="screen" aria-label="Terrain de football">
+<canvas id="pitch" aria-label="Simulation de football. Les mauves défendent, les rouges attaquent."></canvas>
+<div id="banner" hidden></div>
+<div id="slug" hidden></div>
+</section>
+<div id="numbers" class="numbers"></div>
+</div>
+<section class="console" id="console" aria-label="Stratégie défensive">
+<div id="choices">
+<div class="caption"><span class="count">01</span><h2>Formation</h2><div class="hint" id="frontHint"></div></div>
+<div id="fronts" class="trio"></div>
+<div class="caption next"><span class="count">02</span><h2>Blitz</h2><div class="hint" id="schemeHint"></div></div>
+<div id="plays" class="trio"></div>
+</div>
+<div id="report" aria-live="polite" hidden></div>
+<div id="controls"><button id="replay" class="icon replay" aria-label="Reprise au ralenti" hidden><svg><use href="#ic-replay"/></svg></button><button id="go" class="gold"><svg><use href="#ic-play"/></svg><span>Lancer le jeu</span></button></div>
+</section>
+</div>
+<div class="sr" role="status" id="status"></div>
+<noscript>Active JavaScript pour jouer à Flo Defense.</noscript>
+</main>
+<dialog id="dialog" aria-label="Menu du match"><div id="menu"></div></dialog>
+<script src="sim.js"></script>
+<script src="rules.js"></script>
+<script src="field.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
