@@ -62,7 +62,7 @@ const jokes={
 function fresh(){
   return {q:1,clock:900,score:0,periods:[0,0,0,0],spot:25,down:1,line:35,form:0,play:0,
     phase:'call',next:null,ourBall:0,report:null,last:null,punt:null,warning:false,
-    stats:{SACK:0,INT:0,FUMBLE:0,TFL:0,loss:0,points:0,snaps:0,punts:0,drives:0,fg:0,safety:0,koGive:0},
+    stats:{SACK:0,INT:0,FUMBLE:0,TFL:0,INC:0,dry:0,throws:0,loss:0,points:0,snaps:0,punts:0,drives:0,fg:0,safety:0,koGive:0},
     used:{},start:Date.now()};
 }
 function points(g,n){g.score+=n;g.periods[g.q-1]+=n}
@@ -78,18 +78,19 @@ function settleDefense(g,snap){
   const lost=turnover&&r.type==='INT'?0:Math.max(0,-r.delta);
   g.spot=clamp(spot+r.delta,0,99);
   stats[r.type]++;stats.loss+=lost;stats.snaps++;
-  const value=({SACK:100,TFL:110,INT:300,FUMBLE:260}[r.type])+10*lost+(r.safety?200:0);
+  if(r.type==='INC'||r.type==='INT'){stats.throws++;stats.dry=0}else stats.dry++;
+  const value=({SACK:100,TFL:110,INT:300,FUMBLE:260,INC:65}[r.type])+10*lost+(r.safety?200:0);
   stats.points+=value;
   if(r.safety){points(g,2);stats.safety++;g.ourBall=roll(28,46);g.next='ko'}
-  else if(turnover){g.ourBall=clamp(100-g.spot,1,99);g.next='ko'}
+  else if(turnover){g.ourBall=r.touchback?20:clamp(100-g.spot,1,99);g.next='ko'}
   else {g.down++;g.next=g.down===4?'punt':'call'}
   const live=Math.max(3,Math.ceil(r.time+1.6));
   let used=elapse(g,live,true);const stop=g.warning;
-  if(!turnover&&!r.safety&&g.clock>0&&!stop){
+  if(!turnover&&r.type!=='INC'&&!r.safety&&g.clock>0&&!stop){
     used+=elapse(g,g.q%2===0&&g.clock<=120?roll(10,19):roll(28,39));
   }
   g.phase='result';
-  g.last={...r,spot,down,value,lost,used,form:snap.form,play:snap.play,seed:snap.seed};
+  g.last={...r,rev:2,hurry:snap.hurry,spot,down,value,lost,used,form:snap.form,play:snap.play,seed:snap.seed};
 }
 function makePunt(g){
   const distance=roll(38,57),touch=g.spot+distance>=100;

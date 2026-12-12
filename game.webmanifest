@@ -1,7 +1,7 @@
 {
  "name":"Flo Defense",
  "short_name":"Flo Defense",
- "description":"Du football arcade, du mauve et rien que des blitz.",
+ "description":"Football arcade en français. Six formations et six blitz pour arrêter les Rouges.",
  "start_url":"./",
  "scope":"./",
  "display":"standalone",

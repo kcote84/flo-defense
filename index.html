@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#140d24">
-<meta name="description" content="Trois formations. Rien que des blitz. Quatre quarts pour sauver la peau de KO. Un jeu de football arcade en français.">
+<meta name="description" content="Six formations. Six blitz. Quatre quarts pour sauver la peau de KO. Un jeu de football arcade en français.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Flo Defense • Football arcade</title>
@@ -41,7 +41,7 @@
 </div>
 </header>
 <div class="board">
-<div class="arena">
+
 <section class="scoreboard" aria-label="Tableau de pointage">
 <div class="score">
 <div class="team us"><img src="assets/helmet.svg" alt=""><span>Flo</span><strong id="floPts">0</strong></div>
@@ -52,23 +52,28 @@
 <div id="strip" aria-hidden="true"><i></i><b></b></div>
 <div id="where">ROU 25</div></div>
 </section>
-<section class="screen" aria-label="Terrain de football">
-<canvas id="pitch" aria-label="Simulation de football. Les mauves défendent, les rouges attaquent."></canvas>
-<div id="banner" hidden></div>
-<div id="slug" hidden></div>
+<section class="pick" id="pick" aria-label="Livre de jeux">
+  <div class="pickhead"><button class="icon back" id="back" aria-label="Retour aux formations"><svg><use href="#ic-next"/></svg></button>
+  <div><div class="eyebrow" id="path">Livre de jeux</div><h2 id="prompt">Ta formation</h2></div>
+  <div class="steps" aria-label="Étapes"><b>1</b><i></i><b>2</b><i></i><b>3</b></div></div>
+  <div id="fronts" class="playsGrid" aria-label="Choix de la formation"></div>
+  <div id="plays" class="playsGrid" aria-label="Choix du blitz" hidden></div>
+  <div class="hint"><svg><use href="#ic-map"/></svg><span id="picktip">Choisis un front pour voir ses six blitz.</span></div>
+</section>
+<section id="gameview" hidden>
+  <div id="prebar"><button id="edit" class="icon back" aria-label="Changer de blitz"><svg><use href="#ic-next"/></svg></button>
+    <div><span class="eyebrow" id="chosenForm"></span><h2 id="chosenPlay"></h2></div>
+    <div class="steps"><b>1</b><i></i><b>2</b><i></i><b>3</b></div></div>
+  <div class="screen" aria-label="Terrain de football">
+    <canvas id="pitch" aria-label="Simulation de football. Les mauves défendent, les rouges attaquent."></canvas>
+    <div id="banner" hidden></div>
+    <div id="slug" hidden></div>
+  </div>
+  <div id="report" aria-live="polite" hidden></div>
+  <div id="controls"><button id="replay" class="icon replay" aria-label="Reprise au ralenti" hidden><svg><use href="#ic-replay"/></svg></button>
+    <button id="go" class="gold"><svg><use href="#ic-play"/></svg><span>Lancer le jeu</span></button></div>
 </section>
 <div id="numbers" class="numbers"></div>
-</div>
-<section class="console" id="console" aria-label="Stratégie défensive">
-<div id="choices">
-<div class="caption"><span class="count">01</span><h2>Formation</h2><div class="hint" id="frontHint"></div></div>
-<div id="fronts" class="trio"></div>
-<div class="caption next"><span class="count">02</span><h2>Blitz</h2><div class="hint" id="schemeHint"></div></div>
-<div id="plays" class="trio"></div>
-</div>
-<div id="report" aria-live="polite" hidden></div>
-<div id="controls"><button id="replay" class="icon replay" aria-label="Reprise au ralenti" hidden><svg><use href="#ic-replay"/></svg></button><button id="go" class="gold"><svg><use href="#ic-play"/></svg><span>Lancer le jeu</span></button></div>
-</section>
 </div>
 <div class="sr" role="status" id="status"></div>
 <noscript>Active JavaScript pour jouer à Flo Defense.</noscript>

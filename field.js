@@ -13,7 +13,7 @@ function sprite(def,dir,pose,cycle,skin){
     jdark=def?'#461482':'#c2c0d5',face=['#b46238','#e29d61','#7e4734'][skin];
   const R=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
   const border=(x,y,w,h,col)=>{R(x-1,y-1,w+2,h+2,ink);R(x,y,w,h,col)};
-  const up=dir<0, fore=pose===1, jump=pose===2;
+  const up=dir<0, fore=pose===1, jump=pose===2,throwing=pose===4;
   const stride=cycle===1?2:cycle===2?-2:0;
   for(const side of [-1,1]){
     const dy=side*stride, x=side<0?5:12;
@@ -29,8 +29,8 @@ function sprite(def,dir,pose,cycle,skin){
   R(5,15,1,3,stripe);R(16,15,1,3,stripe);
   for(const side of [-1,1]){
     const dx=side<0?2:16,dy=side*stride;
-    let y=jump?4:fore?(up?13:6):12-dy;
-    const armX=dx+(fore?(side<0?1:-1):0);
+    let y=jump?2:throwing&&side>0?3:fore?(up?15:4):11-dy;
+    const armX=dx+(fore?(side<0?1:-1):0)+(jump?side:0);
     border(armX,y,4,5,face);R(armX,y+2,4,2,'#68364a');
     const gy=jump||fore&&!up?y-1:y+3;
     border(armX,gy,4,3,def?stripe:team);
@@ -59,6 +59,7 @@ function sprite(def,dir,pose,cycle,skin){
     R(6,7+hy,10,2,dark);R(8,8+hy,6,1,stripe);
     R(7,9+hy,8,1,ink);R(9,10+hy,4,1,face);
   }
+  if(throwing){border(16,2,4,4,'#92381e');R(17,3,2,2,'#fff1c3')}
   cache.set(key,s);return s;
 }
 function makeField(canvas){
@@ -98,7 +99,8 @@ function makeField(canvas){
     for(let i=0;i<spectators.length;i++){
       const [a,b,c,d]=spectators[i];
       const top=i<530;
-      const x=top?a*W:(i%2===0?a*.094:1-a*.094)*W;
+      const edge=Math.max(.094,Math.abs(shift*scale/W)+.062);
+      const x=top?a*W:(i%2===0?a*edge:1-a*edge)*W;
       const y=top?b*high:b*H;
       const color=c<.17?'#ffcb38':c<.31?'#e3cdeb':c<.68?'#7339b8':'#47307c';
       const s=W*.0074,dy=Math.floor(Math.sin(time*4+d*32)*s*.25);
@@ -183,8 +185,13 @@ function makeField(canvas){
     ctx.fillStyle=gradient;ctx.fillRect(0,0,W,H);
   }
   function arrows(ps,time){
+    for(const p of ps)if(p.mark){
+      ctx.save();ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.lineDashOffset=-time*11;
+      path([pt(p.x,p.y),pt(p.mark.x,p.mark.y)],'#abedff',Math.max(1.5,scale*.18));
+      ctx.restore();
+    }
     for(const p of ps)if(p.rush){
-      const [x,y]=pt(p.x,p.y),[a,b]=pt(p.gap,-2.98);
+      const [x,y]=pt(p.x,p.y),[a,b]=pt(p.gap,-3.35);
       const u=unit(0),c=x*.43+a*.57,cy=b-(b-y)*.36;
       ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(c,cy,a,b);
       ctx.strokeStyle='#3f3034a1';ctx.lineWidth=Math.max(3.5,u*.47);ctx.stroke();
@@ -194,15 +201,20 @@ function makeField(canvas){
       path([[.49*u,0],[-.51*u,.52*u],[-.51*u,-.52*u]],'#ffdf34');ctx.restore();
     }
   }
-  function body(p,time,staticPose,special){
+  function body(p,time,staticPose,special,age=0){
     const u=unit(p.y), [x,y]=pt(p.x,p.y);
     if(x< -45||x>W+45||y< -35||y>H+40)return;
     const moving=!staticPose&&Math.hypot(p.vx,p.vy)>1.3,cycle=moving?(Math.sin(p.step)>.18?1:Math.sin(p.step)<-.18?2:0):0;
     const l=p.stance===3;
-    const lean=moving?clamp(p.vx/50,-.145,.145):0;
+    const lean=p.stance===4?.25:moving?clamp(p.vx/31,-.24,.24):0;
     const scaleP=staticPose?(p.role==='OL'||p.role==='DL'?2.32:3.02):p.stance===1?2.46:2.81;
-    const w=u*scaleP,h=w*26/22;
-    const lift=staticPose?Math.sin(time*3.8+p.i*1.73)*u*.047:cycle?u*.14:0;
+    const w=u*scaleP*clamp(.18+.8*sy/scale,.73,1.13),h=w*26/22;
+    const lift=staticPose?Math.sin(time*4.1+p.i*1.73)*u*.099:p.stance===2?u*.66:p.stance===1?Math.sin(time*25)*u*.11:cycle?u*.21:0;
+    if(moving&&p.stance===0&&Math.hypot(p.vx,p.vy)>5.6){
+      const dust=.5+.5*Math.sin(p.step);
+      oval(x-p.vx*u*.22,y+u*.64+p.vy*u*.18,u*.23,u*.12,'#d4ed9a7a');
+      oval(x-p.vx*u*(.27+.07*dust),y+u*.61+p.vy*u*.27,u*.12,u*.10,'#c9eb784d');
+    }
     oval(x+u*.22,y+u*.6,l?w*.69:w*.5,h*.24,'#0c222d61');
     oval(x,y+u*.67,w*.39,h*.15,'#08203177');
     if(special){
@@ -211,16 +223,34 @@ function makeField(canvas){
     }
     const tex=sprite(p.def,p.dir,p.stance,cycle,p.num%3);
     ctx.save();ctx.translate(Math.round(x*dpr)/dpr,Math.round((y-h*.21-lift)*dpr)/dpr);
-    if(l){ctx.translate(0,h*.22);ctx.rotate((p.def?-1:1)*1.28)}
+    if(l){
+      const f=1-Math.max(0,1-age*4.2)**2;
+      ctx.translate(0,h*(.22*f-.12*Math.sin(f*PI)));ctx.rotate((p.def?-1:1)*1.3*f);
+    }
     else if(lean)ctx.rotate(lean);
     ctx.drawImage(tex,-w*.5,-h*.5,w,h);ctx.restore();
   }
-  function football(x,y,z,angle,caught){
-    const [a,b]=pt(x,y),u=unit(y),sz=Math.max(2.9,(caught ? .47 : .64)*u);
+  function football(x,y,z,angle,caught,air=false){
+    const [a,b]=pt(x,y),u=unit(y),sz=Math.max(air?6.7:2.9,(air?.92:caught?.47:.64)*u);
     if(z>1.1)oval(a,b,sz,sz*.6,'#0b203e7a');
     ctx.save();ctx.translate(a+(caught?u*.55:0),b-z*u*.91);ctx.rotate(angle);
+    if(air){oval(0,0,sz*1.42,sz*.99,'#fff9cc')}
     oval(0,0,sz*1.24,sz*.8,'#2c1422');oval(0,0,sz,sz*.62,'#ba5628');
     fill('#f9ebbd',-sz*.47,-sz*.21,sz*.89,sz*.26);ctx.restore();
+  }
+  function spiral(snap,frame){
+    if(!frame.air||!snap.passInfo)return;
+    const u=unit(frame.ball.y);
+    const idx=Math.round(frame.t*60);
+    for(let j=12;j>0;j--){
+      const f=snap.frames[idx-j],h=snap.frames[idx-j+1];if(!f?.air||!h?.air)continue;
+      const pr=b=>[X(b.x,b.y),Y(b.y)-b.z*unit(b.y)*.91];
+      ctx.globalAlpha=.84-j*.064;
+      path([pr(f.ball),pr(h.ball)],'#ffee8b',Math.max(1.4,u*(.67-j*.046)));
+    }
+    ctx.globalAlpha=1;
+    const r=frame.players[snap.passInfo.target],cx=X(r.x,r.y),cy=Y(r.y);
+    ctx.beginPath();ctx.ellipse(cx,cy+u*.58,u*1.6,u*.9,0,0,2*PI);ctx.strokeStyle='#fff3b3';ctx.lineWidth=Math.max(1.3,u*.17);ctx.stroke();
   }
   function particles(hits,t){
     for(const h of hits||[]){
@@ -247,9 +277,11 @@ function makeField(canvas){
     if(frame){
       const f=clamp(t/.95,0,1);const follow=f*f*(3-2*f);
       const a=frame.ball;
-      const focus=(a.y+1.35)*.82*follow;
-      setView(snap.spot,focus,1+.37*follow,clamp(a.x*.75,-14,14)*follow);
-      if(t>shock&&t<shock+.2&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const airborne=snap.passInfo?clamp((t-snap.passInfo.start)/.42,0,1):0;
+      const focus=(a.y+1.35)*.82*follow+airborne*(a.y*.16+1.1);
+      const z=1+.36*follow-.22*airborne;
+      setView(snap.spot,focus,z,clamp(a.x*.66,-10,10)*follow);
+      if(snap.finish.type!=='INC'&&t>shock&&t<shock+.2&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         const shake=(1-(t-shock)*5)*W*.007;
         ctx.translate(Math.cos(t*111)*shake,Math.sin(t*85)*shake);
       }
@@ -258,9 +290,15 @@ function makeField(canvas){
     turf(game.line,now,frame?(game.last?.down||game.down):game.down,false);
     if(!frame)arrows(players,now);
     const sorted=players.slice().sort((a,b)=>b.y-a.y);
-    for(const p of sorted)body(p,now,!frame,frame?t>=shock?p.i===snap.finish.id:p.i===frame.carrier:p.i===5);
+    const air=frame?.air;
+    if(air)spiral(snap,frame);
+    for(const p of sorted){
+      const special=frame?t>=shock?snap.finish.type!=='INC'&&p.i===snap.finish.id:p.i===frame.carrier:p.i===5;
+      body(p,frame?t:now,!frame,special,t-(snap?.hits.find(h=>h.big)?.t??0));
+    }
     if(frame){
-      const a=frame.ball;football(a.x,a.y,a.z,t*14,frame.carrier>=0);
+      const a=frame.ball;
+      if(frame.players[5].stance!==4||frame.carrier!==5)football(a.x,a.y,a.z,t*14,frame.carrier>=0,air);
       particles(snap.hits,t);
     }else football(0,-.08,.08,PI*.45,false);
     ctx.restore();
@@ -282,5 +320,5 @@ function makeField(canvas){
   }
   resize();return {draw,punt,resize};
 }
-Object.assign(G,{makeField});
+Object.assign(G,{makeField,sprite});
 })();

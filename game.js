@@ -6,17 +6,18 @@ const field=G.makeField($('pitch')),slot='flo-match-1',pref='flo-sound',bestKey=
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const icon=id=>'<svg aria-hidden="true"><use href="#ic-'+id+'"/></svg>';
-const tick='<span class="tick">'+icon('tick')+'</span>';
 const teamSpot=(s,owner)=>G.fieldName(s,owner);
 const fmt=n=>n.toLocaleString('fr-CA');
 const ordinal=n=>n+(n===1?'er':'e');
 const count=(n,one,many=one+'s')=>n+' '+(n>1?many:one);
-const looseText={SACK:'Sack !',TFL:'Plaqué pour perte !',INT:'Interception !',FUMBLE:'Échappé !'};
+const looseText={INC:'Incomplète !',SACK:'Sack !',TFL:'Plaqué pour perte !',INT:'Interception !',FUMBLE:'Échappé !'};
 const reports={punt:'Punt de KO',int:'Passe interceptée',lost:'Ballon échappé',miss:'Placement raté',downs:'Raté au 4e essai',fg:'Placement réussi',expired:'Temps écoulé'};
 const arraySeed=()=>{const buf=new Uint32Array(1);crypto.getRandomValues(buf);return buf[0]};
 let g=load(slot,null),audio=load(pref,true);
 if(!g||!g.stats||g.q<1||g.q>4||!G.fronts[g.form]||!G.plays[g.play]||g.phase==='punt'){g=G.fresh()}
 if(!Number.isInteger(g.seed))g.seed=arraySeed();
+g.stats.INC??=0;g.stats.dry??=0;g.stats.throws??=g.stats.INT;
+g.stage=g.phase==='call'&&[1,2,3].includes(g.stage)?g.stage:1;
 let active=null,lastSim=null,staticFrame=null,paused=false,prev=performance.now(),painted=0,wall=0;
 const persist=()=>store(slot,g);
 const numbers=(stats)=>'<div class="statrow">'+stats.map(([key,value])=>'<div class="stat"><span>'+key+'</span><b>'+value+'</b></div>').join('')+'</div>';
@@ -47,45 +48,85 @@ function soundUI(){
   $('sound').setAttribute('aria-pressed',audio);
   G.toggle(audio);
 }
-function playArt(index){
-  const {def}=G.setup(g.form,index,16);
-  const a=[];
-  for(const d of def){
-    if(Math.abs(d.x)>14)continue;
-    const x=60+d.x*4.64,y=38-Math.min(10,d.y)*2.75;
-    if(d.rush){
-      const u=60+d.gap*5.55;
-      a.push('<path d="M'+x+' '+y+' Q'+x+' 42 '+u+' 54" stroke="#ffd23b" fill="none" stroke-width="2.6"/><path d="M'+(u-4)+' 51 l4 8 4 -8Z" fill="#ffdd48"/>');
-    }
-    a.push('<path d="M'+(x-3)+' '+(y-3)+'l6 6m0-6-6 6" stroke="'+(d.rush?'#fff9ed':'#bc9ee8')+'" stroke-width="2.5" stroke-linecap="round"/>');
+function mini(canvas,f){
+  const ctx=canvas.getContext('2d');
+  const w=canvas.width=520,h=canvas.height=244;
+  ctx.imageSmoothingEnabled=false;
+  for(let i=0;i<4;i++){
+    ctx.fillStyle=i%2?'#287c56':'#27875b';ctx.fillRect(0,i*61,w,61);
+    ctx.fillStyle='#99ddb766';ctx.fillRect(0,i*61,w,2);
+    for(let j=1;j<5;j++)for(let x of [16,221,289,494])ctx.fillRect(x,61*i+j*12.2,12,2);
   }
-  return '<svg viewBox="0 0 120 62" class="scheme" aria-hidden="true"><path d="M6 43H114" stroke="#ecddff" stroke-opacity=".42" stroke-dasharray="4 4"/>'+a.join('')+'</svg>';
+  const rnd=G.rng(82);
+  for(let i=0;i<660;i++){ctx.fillStyle=rnd()>.5?'#ace99824':'#153f372b';ctx.fillRect(w*rnd(),h*rnd(),3,2)}
+  ctx.fillStyle='#6bcaff';ctx.fillRect(0,h-23,w,4);
+  for(const [i,[x,y]] of f.pos.entries()){
+    const px=260+Math.sign(x)*Math.pow(Math.abs(x)/19,.77)*222,py=201-y*13.75;
+    const size=i<f.dl?37:41;
+    ctx.fillStyle='#07273473';ctx.beginPath();ctx.ellipse(px+2,py+13,18,7,0,0,7);ctx.fill();
+    ctx.drawImage(G.sprite(true,-1,0,0,i%3),Math.round(px-size/2),Math.round(py-size*.73),size,Math.round(size*26/22));
+  }
+}
+function playArt(index){
+  const {def}=G.setup(g.form,index,g.seed);
+  const arrows=[],players=[];
+  const xp=x=>120+Math.sign(x)*Math.pow(Math.abs(x)/20,.74)*105;
+  for(const d of def){
+    const x=xp(d.x),y=76-4.84*d.y;
+    if(d.rush){
+      const u=xp(d.gap);
+      arrows.push('<path d="M'+x+' '+y+' Q'+x+' 84 '+u+' 99" stroke="#ffd23b" fill="none" stroke-width="3.5"/><path d="M'+(u-5)+' 96 l5 11 5 -11Z" fill="#ffdd48"/>');
+    }else if(d.mark){
+      arrows.push('<path d="M'+x+' '+y+' L'+xp(d.mark.x)+' 92" stroke="#94d3ff" fill="none" stroke-width="2" stroke-dasharray="4 4"/>');
+    }
+    players.push('<path d="M'+(x-4.4)+' '+(y-4.4)+'l8.8 8.8m0-8.8-8.8 8.8" stroke="'+(d.rush?'#fff8e4':'#a8dfff')+'" stroke-width="3.7" stroke-linecap="round"/>');
+  }
+  return '<svg viewBox="0 0 240 116" class="scheme" aria-hidden="true"><path d="M6 80H234" stroke="#ecddff" stroke-opacity=".5" stroke-dasharray="5 4"/>'+arrows.join('')+players.join('')+'</svg>';
+}
+function choose(step){
+  if(g.phase!=='call'||active||paused)return;
+  sound('call');g.stage=step;render();
 }
 function buildCalls(){
-  $('fronts').innerHTML=G.fronts.map((f,i)=>'<button type="button" data-i="'+i+'" aria-label="'+f.name+', '+f.note+'">'+f.name+tick+'</button>').join('');
-  $('plays').innerHTML=G.plays.map((p,i)=>'<button type="button" data-i="'+i+'" aria-label="'+p.name+', '+p.note+'"><span class="sketch"></span><span><strong>'+p.name+'</strong><small>'+[5,6,8][i]+' en pression'+'</small></span>'+tick+'</button>').join('');
-  for(const [id,key] of [['fronts','form'],['plays','play']]){
+  $('fronts').innerHTML=G.fronts.map((f,i)=>'<button type="button" data-i="'+i+'" aria-label="'+f.name+', '+f.note+'"><canvas class="mini" aria-hidden="true"></canvas><span class="choiceLine"><span><strong>'+f.name+'</strong><small>'+f.note+'</small></span>'+icon('next')+'</span></button>').join('');
+  [...$('fronts').children].forEach((b,i)=>mini(b.querySelector('canvas'),G.fronts[i]));
+  $('plays').innerHTML=G.plays.map((p,i)=>'<button type="button" data-i="'+i+'" aria-label="'+p.name+', '+p.note+', '+p.gaps.length+' en pression"><span class="sketch"></span><span class="choiceLine"><span><strong>'+p.name+'</strong><small>'+p.note+'</small></span><em>'+icon('bolt')+p.gaps.length+'</em></span></button>').join('');
+  for(const [id,key,n] of [['fronts','form',1],['plays','play',2]]){
     $(id).addEventListener('click',e=>{
       const b=e.target.closest('button');
-      if(!b||g.phase!=='call'||active||paused)return;
-      G.start();sound('call');g[key]=+b.dataset.i;markCalls();persist();paint();
+      if(!b||g.phase!=='call'||active||paused||g.stage!==n)return;
+      G.start();g[key]=+b.dataset.i;choose(n+1);
     });
   }
+  $('back').onclick=()=>choose(1);
+  $('edit').onclick=()=>choose(2);
 }
-function markCalls(){
-  $('frontHint').textContent=G.fronts[g.form].note;
-  $('schemeHint').textContent=G.plays[g.play].note;
-  [...$('fronts').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===g.form));
-  [...$('plays').children].forEach((b,i)=>{
-    b.setAttribute('aria-pressed',i===g.play);b.querySelector('.sketch').innerHTML=playArt(i);
-  });
+function view(mode){
+  const pick=mode==='select';
+  $('pick').hidden=!pick;
+  $('gameview').hidden=pick;
+  $('prebar').hidden=mode!=='ready';
+  $('gameview').dataset.view=mode;
+  $('shell').dataset.step=pick?g.stage:3;
+  if(pick){
+    const first=g.stage===1;
+    $('fronts').hidden=!first;$('plays').hidden=first;$('back').hidden=first;
+    $('path').textContent=first?'Livre de jeux':G.fronts[g.form].name;
+    $('prompt').textContent=first?'Choisis ta formation':'Choisis ton blitz';
+    $('picktip').textContent=first?'Six formations. Aucune intention de jouer doux.':'Jaune · Pression   /   Bleu · Couverture';
+    if(!first)[...$('plays').children].forEach((b,i)=>b.querySelector('.sketch').innerHTML=playArt(i));
+  }
+  if(mode==='ready'){
+    $('chosenForm').textContent=G.fronts[g.form].name+' · '+G.plays[g.play].gaps.length+' en pression';
+    $('chosenPlay').textContent=G.plays[g.play].name;
+  }
+  if(window.scrollY>0)window.scrollTo(0,0);
 }
 function action(name,kind='next',replay=false,disabled=false){
   $('go').innerHTML=icon(kind)+'<span>'+name+'</span>';
   $('go').disabled=disabled;$('replay').hidden=!replay;
 }
 function content(html=''){
-  $('choices').hidden=!!html;
   $('report').hidden=!html;$('report').innerHTML=html;
 }
 function banner(html='',kind='big'){
@@ -120,25 +161,32 @@ const quips={
 function penaltyText(){
   const r=g.last;
   if(r.safety)return 'Le porteur est plaqué dans sa zone des buts. Deux points pour Flo et un coup de pied de sûreté des Rouges.';
+  if(r.type==='INC'){
+    if(r.pass==='PBU')return 'Le nº '+r.num+' dévie la passe. Zéro verge et le chrono s’arrête.';
+    if(r.pass==='DROP')return 'Le receveur avait le ballon. Pendant environ un quart de seconde.';
+    return 'La passe a trouvé du gazon. Aucun gain, le chrono s’arrête.';
+  }
   if(g.next==='punt')return 'Les Rouges sont rendus au quatrième essai. C’est l’heure du dégagement.';
   const list=quips[r.type];
   return list[(g.stats[r.type]-1)%list.length].replace('%n',r.num);
 }
 function showResult(){
   const r=g.last;
-  if(!lastSim||lastSim.seed!==r.seed)lastSim=G.simulate(r.form,r.play,r.seed,r.spot);
-  staticFrame=lastSim.frames.at(-1);
+  if(r.rev===2){
+    if(!lastSim||lastSim.seed!==r.seed)lastSim=G.simulate(r.form,r.play,r.seed,r.spot,r.hurry);
+    staticFrame=lastSim.frames.at(-1);
+  }
   const headline=r.safety?'Sûreté !':looseText[r.type];
-  const detail=r.safety?'+2 points pour Flo':r.type==='INT'?'Nº '+r.num+' • Ballon à Flo':'Nº '+r.num+' • Perte de '+count(r.lost,'verge');
+  const detail=r.type==='INC'?(r.pass==='PBU'?'Déviée · 0 verge':r.pass==='DROP'?'Relâchée · 0 verge':'Trop longue · 0 verge'):r.safety?'+2 points pour Flo':r.type==='INT'?'Nº '+r.num+' • Ballon à Flo':'Nº '+r.num+' • Perte de '+count(r.lost,'verge');
   flag(headline,detail);
-  if(r.type!=='INT')$('banner').classList.add('top');
+  if(!['INT','INC'].includes(r.type))$('banner').classList.add('top');
   const label=g.clock===0?'Fin du '+ordinal(g.q)+' quart':g.next==='ko'?'À KO de jouer':downText();
   if(g.next==='ko')situation(r.safety?'Coup de pied de sûreté':'Revirement',g.ourBall,'FLO');
   let msg=penaltyText();
   if(g.clock===0&&g.q%2===0)msg=g.q===2?'C’est la mi-temps. KO va recevoir le ballon au retour.':'Plus une seconde au cadran. La défensive a fini son quart de travail.';
   summary((g.warning?'Avertissement de 2 min · ':'')+G.fronts[r.form].name+' · '+G.plays[r.play].name,label,msg,
     metrics([['Jeu',r.time.toFixed(1).replace('.',',')+' s'],['Pertes',g.stats.loss+' v'],['Défense','+'+r.value+' XP']]));
-  action(nextLabel(),'next',true);
+  action(nextLabel(),'next',r.rev===2);
   $('status').textContent=headline+' '+detail+' '+label;
 }
 function showOffense(){
@@ -170,8 +218,9 @@ function showFinal(){
   action('Rejouer','replay');
 }
 function paint(){
+  if($('gameview').hidden)return;
   if(active?.kind==='sim'||active?.kind==='replay'){
-    const snap=active.snap;const a=snap.frames[Math.min(Math.floor(active.time*30),snap.frames.length-1)];
+    const snap=active.snap;const a=snap.frames[Math.min(Math.floor(active.time*60),snap.frames.length-1)];
     field.draw(g,a,wall,snap);
   }else if(active?.kind==='punt')field.punt(g,active.time/active.duration);
   else if(g.phase==='puntResult')field.punt(g,1);
@@ -179,8 +228,9 @@ function paint(){
 }
 function render(){
   score();slug();banner();staticFrame=null;
+  if(g.phase!=='call')view(g.phase==='result'||g.phase==='puntResult'?'still':'info');
   if(g.phase==='call'){
-    markCalls();content();action('Lancer le jeu','play');
+    view(g.stage===3?'ready':'select');content();action('Lancer le jeu','play');
     $('status').textContent=downText()+', ballon '+teamSpot(g.spot);
   }else if(g.phase==='result')showResult();
   else if(g.phase==='puntResult'){
@@ -195,12 +245,13 @@ function render(){
   else if(g.phase==='interval')showInterval();
   else if(g.phase==='final')showFinal();
   $('shell').dataset.phase=g.phase;
-  persist();paint();
+  persist();if(!$('gameview').hidden){field.resize();paint()}
 }
 function waitForPlay(replay){
-  const snap=replay?lastSim:G.simulate(g.form,g.play,g.seed,g.spot);
+  const snap=replay?lastSim:G.simulate(g.form,g.play,g.seed,g.spot,g.stats.dry>=2);
   if(!replay)lastSim=snap;
-  const speed=replay ? .35 : .68;
+  const speed=replay ? .36 : .83;
+  view('live');
   active={kind:replay?'replay':'sim',time:0,duration:snap.duration,speed,snap,hit:false,block:0};
   banner();slug(replay?'Reprise · Ralenti':'En jeu');
   if(replay){situation(ordinal(g.last.down)+' et '+Math.max(1,g.line-g.last.spot),g.last.spot,'ROU',g.line)}
@@ -208,9 +259,10 @@ function waitForPlay(replay){
     replay?'Les mêmes 22 joueurs, au ralenti.':'Les mauves se lancent à la poursuite du porteur du ballon.',
     metrics([['Pression',G.fronts[snap.form].rush[snap.play].length],['Couverture',11-G.fronts[snap.form].rush[snap.play].length]]));
   action(replay?'Fin de reprise':'Jeu en cours',replay?'next':'bolt',false,!replay);
-  sound('snap');paint();
+  sound('snap');field.resize();paint();
 }
 function playPunt(){
+  view('live');
   active={kind:'punt',time:0,speed:1,duration:2.45,kicked:false};
   staticFrame=null;banner();slug('4e essai · Punt');
   situation(downText(),g.spot,'ROU',g.line);
@@ -218,6 +270,7 @@ function playPunt(){
   action('Dégagement','ball',false,true);
 }
 function playOffense(){
+  view('info');
   const {q0,clock0,start}=g.report;
   active={kind:'ko',time:0,speed:1,duration:2.65};
   staticFrame=null;slug();banner(title('Attaque de Flo','KO réfléchit…','Ça peut être long.'));
@@ -243,11 +296,12 @@ function next(){
   if(paused)return;
   G.start();
   if(active){if(['replay','ko'].includes(active.kind))finishActive();return}
-  if(g.phase==='call'){waitForPlay(false);return}
+  if(g.phase==='call'){if(g.stage===3)waitForPlay(false);return}
   sound('call');
   if(g.phase==='final'){newMatch();return}
   if(g.next==='call'&&g.clock!==0)g.seed=arraySeed();
   G.advance(g);
+  if(g.phase==='call')g.stage=1;
   if(g.phase==='punt')playPunt();
   else if(g.phase==='offense'){persist();playOffense()}
   else{if(g.phase==='final')sound('win');render()}
@@ -267,7 +321,13 @@ function animate(now){
           if(!a.snap.hits[a.block].big&&a.block<4)sound('block');
           a.block++;
         }
-        if(t>=a.snap.finish.time&&!a.hit){a.hit=true;sound('hit')}
+        if(a.snap.passInfo&&t>=a.snap.passInfo.start&&!a.thrown){
+          a.thrown=true;sound('pass');slug(a.kind==='replay'?'Reprise · Passe':'Passe !');
+        }
+        if(t>=a.snap.finish.time&&!a.hit){
+          a.hit=true;const inc=a.snap.finish.type==='INC';sound(inc?'incomplete':'hit');
+          slug((a.kind==='replay'?'Reprise · ':'')+(inc&&a.snap.finish.pass==='PBU'?'Passe déviée !':looseText[a.snap.finish.type]));
+        }
       }else if(a.kind==='ko'){
         let s=g.report.clock0-Math.floor(g.report.time*ratio);
         const q=g.report.q0+(s<0?1:0);if(s<0)s+=900;
@@ -277,8 +337,8 @@ function animate(now){
         $('time').textContent=clock(Math.max(0,g.clock-Math.floor(g.punt.seconds*ratio)));
       }
       if(ratio===1){finishActive()}
-      else if(a.kind!=='ko'&&now-painted>=1000/42){painted=now;paint()}
-    }else if(g.phase==='call'&&now-painted>90){painted=now;paint()}
+      else if(a.kind!=='ko'&&now-painted>=1000/65){painted=now;paint()}
+    }else if(g.phase==='call'&&g.stage===3&&now-painted>72){painted=now;paint()}
   }
   requestAnimationFrame(animate);
 }
@@ -288,12 +348,12 @@ function menuPage(page){
   const s=g.stats;
   let html;
   if(page==='rules'){
-    html='<h2>Comment jouer</h2><p>Tu diriges les mauves. Choisis ta formation, ton blitz, puis lance le jeu. Les flèches jaunes montrent les couloirs de pression. La ligne bleue indique la mêlée et la jaune, le premier essai.</p><p><b>La pince</b> garde six joueurs en couverture. <b>Plein centre</b> attaque les gardes. <b>Tout le monde</b> envoie huit joueurs pour forcer le ballon à sortir.</p><p>Un TFL est un plaqué pour perte sur une course. Une INT ou un échappé donne le ballon à KO. Au quatrième essai, les Rouges dégagent. Une sûreté vaut 2 points, un placement 3. Ici, personne ne marque de touché.</p><p>Quatre quarts de 15 minutes. Le temps entre les essais et les séries de KO est accéléré. À la mi-temps, KO reçoit le ballon.</p><p>XP de défense · 100 par sack, 110 par TFL, 260 par échappé, 300 par INT. Bonus de 10 par verge perdue, 150 par punt et 200 par sûreté.</p>'+btn('menu','Retour',true);
+    html='<h2>Comment jouer</h2><p>Tu diriges les mauves. Choisis ta formation, ton blitz, puis lance le jeu. Les flèches jaunes montrent les couloirs de pression. La ligne bleue indique la mêlée et la jaune, le premier essai.</p><p><b>OLB Blitz</b> attaque le flanc. <b>DBL A Gap</b> vise les deux côtés du centre. En <b>Cover 0</b>, six attaquent et cinq couvrent en homme à homme. <b>CB Blitz</b> et <b>SS Blitz</b> envoient un demi de coin ou un demi de sûreté. <b>LB Cross</b> croise les secondeurs.</p><p>Les lancers des Rouges finissent au sol ou dans les mains des mauves. Une passe incomplète arrête le cadran, consomme un essai et vaut 65 XP.</p><p>Un TFL est un plaqué pour perte sur une course. Une INT ou un échappé donne le ballon à KO. Au quatrième essai, les Rouges dégagent. Une sûreté vaut 2 points, un placement 3. Ici, personne ne marque de touché.</p><p>Quatre quarts de 15 minutes. Le temps entre les essais et les séries de KO est accéléré. À la mi-temps, KO reçoit le ballon.</p><p>XP de défense · 100 par sack, 110 par TFL, 260 par échappé, 300 par INT. Bonus de 10 par verge perdue, 150 par punt et 200 par sûreté.</p>'+btn('menu','Retour',true);
   }else if(page==='confirm'){
     html='<h2>Recommencer ?</h2><p>La partie en cours sera remplacée. Ton meilleur pointage restera sur cet appareil.</p>'+btn('new','Nouvelle partie',true)+btn('menu','Annuler');
   }else{
     html='<div><div class="eyebrow">Flo Defense · Match local</div><h2>'+(g.phase==='final'?'Fin du match':'Pause')+'</h2></div>'+periods()+
-      '<div>'+[['Jeux défensifs',s.snaps],['Sacks / TFL',s.SACK+' / '+s.TFL],['Interceptions / Échappés',s.INT+' / '+s.FUMBLE],['Verges perdues',s.loss],['Punts forcés',s.punts],['Sûretés',s.safety],['Placements de KO',s.fg],['Revirements de KO',s.koGive],['XP de défense',fmt(s.points)],['Record local',fmt(load(bestKey,0))]].map(([l,v])=>'<div class="statline"><span>'+l+'</span><strong>'+v+'</strong></div>').join('')+'</div>'+
+      '<div>'+[['Jeux défensifs',s.snaps],['Passes tentées',s.throws],['Incomplètes / INT',s.INC+' / '+s.INT],['Sacks / TFL',s.SACK+' / '+s.TFL],['Interceptions / Échappés',s.INT+' / '+s.FUMBLE],['Verges perdues',s.loss],['Punts forcés',s.punts],['Sûretés',s.safety],['Placements de KO',s.fg],['Revirements de KO',s.koGive],['XP de défense',fmt(s.points)],['Record local',fmt(load(bestKey,0))]].map(([l,v])=>'<div class="statline"><span>'+l+'</span><strong>'+v+'</strong></div>').join('')+'</div>'+
       btn('resume',g.phase==='final'?'Fermer':'Reprendre',true)+btn('rules','Comment jouer')+btn('confirm','Recommencer');
   }
   $('menu').innerHTML=html;dlg.scrollTop=0;

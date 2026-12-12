@@ -33,6 +33,8 @@ function sound(name){
   if(name==='snap'){wave(250,66,.2,.3);wave(800,400,1.6,.16,'noise')}
   if(name==='block'){wave(160,54,.13,.22,'triangle');wave(550,200,.15,.09,'noise')}
   if(name==='hit'){wave(149,33,.38,.7);wave(800,700,.38,.46,'noise');wave(1370,1720,.49,.14,'sine',.25);wave(930,300,1.4,.24,'noise',.12)}
+  if(name==='pass'){wave(1700,420,.42,.17,'noise');wave(1250,430,.35,.055,'triangle')}
+  if(name==='incomplete'){wave(810,300,.21,.24,'noise');wave(1450,1390,.26,.067,'sine',.13)}
   if(name==='punt'){wave(360,73,.33,.31);wave(1880,220,.7,.15,'noise')}
   if(name==='turn'||name==='win'){[261,329,392,523,659].forEach((v,i)=>wave(v,v*1.005,.41,.13,'triangle',i*.095));wave(900,200,1.72,.32,'noise')}
   if(name==='ko'){[312,277,247,180].forEach((v,i)=>wave(v,v*.88,.34,.12,'triangle',i*.16))}

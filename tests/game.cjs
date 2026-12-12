@@ -6,11 +6,12 @@ const G=globalThis.FD;
 const total=+(process.argv[2]||900);
 const bag=[];
 let different=new Set();
-const types={SACK:0,INT:0,FUMBLE:0,TFL:0};
-let blocks=0;
+const types={INC:0,SACK:0,INT:0,FUMBLE:0,TFL:0};
+let blocks=0;let plays=new Set(),passes=0,coverage=0;
 for(let i=0;i<total;i++){
-  const f=i%3,p=Math.floor(i/3)%3,seed=(i*2083191197)>>>0;
-  const spot=i%9===0?1+i%10:i%7===0?87:25;
+  const f=i%6,p=Math.floor(i/6)%6,seed=(i*2083191197)>>>0;
+  const spot=i%13===0?1+i%10:i%7===0?87:25;
+  plays.add(f+'-'+p);
   const result=G.simulate(f,p,seed,spot);
   const {finish:r,frames,run,hits}=result;
   assert.ok(r.type in types);
@@ -22,10 +23,34 @@ for(let i=0;i<total;i++){
   assert.ok(middle.every(a=>Number.isFinite(a.x+a.y)));
   assert.ok(middle.slice(8,11).some((a,j)=>a.y-first[8+j].y>.5));
   assert.ok(middle.slice(0,5).some((a,j)=>Math.abs(a.y-first[j].y)+Math.abs(a.x-first[j].x)>.03));
-  assert.equal(first.filter(x=>x.i===r.id)[0].def,true);
-  assert.ok(run?['TFL','FUMBLE'].includes(r.type):['SACK','INT','FUMBLE'].includes(r.type));
+  assert.equal(first[r.id].def,r.type!=='INC'||r.pass==='PBU');
+  assert.ok(run?['TFL','FUMBLE'].includes(r.type):['SACK','INT','FUMBLE','INC'].includes(r.type));
   assert.ok(spot+r.delta>=0&&spot+r.delta<100);
-  if(r.type!=='INT')assert.ok(r.delta<0);
+  if(!['INT','INC'].includes(r.type))assert.ok(r.delta<0);
+  if(p===2){
+    const assignments=first.filter(d=>d.def&&d.mark>=0);
+    assert.equal(assignments.length,5);
+    assert.deepEqual(assignments.map(d=>d.mark).sort((a,b)=>a-b),[6,7,8,9,10]);
+    for(const d of assignments.filter(x=>x.mark>=8)){
+      assert.ok(d.i>=11+G.fronts[f].dl+G.fronts[f].lb);
+      assert.equal(middle[d.i].mark,d.mark);
+      if(!run){
+        const frame=frames[Math.floor(.79*60)].players;
+        assert.ok(Math.hypot(frame[d.i].x-d.x,frame[d.i].y-d.y)>.1);
+        coverage++;
+      }
+    }
+  }
+  if(result.passInfo){
+    passes++;
+    assert.ok(['INT','INC'].includes(r.type));
+    assert.ok(frames.filter(f=>f.air).length>=34);
+    assert.ok(frames.every(f=>f.carrier===-1||f.carrier===5||f.carrier>=11));
+  }else assert.ok(!['INT','INC'].includes(r.type));
+  if(r.type==='INC'){
+    assert.equal(r.delta,0);assert.equal(frames.at(-1).carrier,-1);
+    assert.ok(['PBU','MISS','DROP'].includes(r.pass));
+  }
   if(r.type==='INT'||r.type==='FUMBLE')assert.equal(frames.at(-1).carrier,r.id);
   if(r.type==='SACK'||r.type==='TFL')assert.equal(frames.at(-1).players[run?6:5].stance,3);
   blocks+=hits.filter(h=>!h.big).length;
@@ -33,6 +58,9 @@ for(let i=0;i<total;i++){
   if(spot===25)bag.push({...result,frames:[],hits:[]});
 }
 assert.equal(different.size,total);
+assert.equal(plays.size,36);
+assert.ok(passes>total*.28);
+console.log('Combinaisons',plays.size,'Lancers',passes,'Marquages C0 des WR',coverage);
 assert.ok(blocks>total);
 assert.ok(Object.values(types).every(n=>n>0));
 const sample=G.simulate(2,1,4321);
@@ -57,7 +85,7 @@ for(let i=0;i<300;i++){
       const delta=G.clamp(s.delta,-spot,99-spot);
       G.settleDefense(g,{...x,finish:{...s,delta,safety:spot+delta<=0&&s.type!=='FUMBLE'}});
       if(s.type==='INT'||s.type==='FUMBLE')assert.equal(g.next,'ko');
-      if(g.next==='call'){assert.equal(g.down,d+1);assert.ok(g.spot<spot)}
+      if(g.next==='call'){assert.equal(g.down,d+1);assert.ok(g.spot<spot||s.type==='INC'&&g.spot===spot)}
     }else if(g.phase==='punt'){
       assert.equal(g.down,4);
       G.finishPunt(g);
@@ -78,7 +106,8 @@ for(let i=0;i<300;i++){
   }
   assert.equal(q.size,4);
   assert.equal(g.clock,0);assert.equal(g.q,4);
-  assert.equal(g.stats.snaps,g.stats.TFL+g.stats.SACK+g.stats.FUMBLE+g.stats.INT);
+  assert.equal(g.stats.snaps,g.stats.TFL+g.stats.SACK+g.stats.FUMBLE+g.stats.INT+g.stats.INC);
+  assert.equal(g.stats.throws,g.stats.INC+g.stats.INT);
   assert.equal(g.score,g.stats.fg*3+g.stats.safety*2);
   for(const k of Object.keys(stats))stats[k]+=k==='score'?g.score:g.stats[k];
   max=Math.max(max,g.score);empty+=Number(g.score===0);
@@ -94,4 +123,17 @@ assert.equal(s.phase,'punt');assert.equal(s.down,4);
 s=G.fresh();s.spot=3;
 G.settleDefense(s,{finish:{type:'TFL',delta:-3,safety:true,time:2.5}});
 assert.equal(s.score,2);assert.equal(s.next,'ko');
+s=G.fresh();
+for(let d=1;d<=3;d++){
+ const clock=s.clock;G.settleDefense(s,{finish:{type:'INC',delta:0,safety:false,time:2}});
+ assert.equal(s.spot,25);assert.equal(s.down,d+1);assert.equal(s.clock,clock-4);
+ G.advance(s);
+}
+assert.equal(s.phase,'punt');assert.equal(s.stats.throws,3);assert.equal(s.stats.loss,0);
+let fast=0;
+for(let i=0;i<144;i++){
+ const p=G.simulate(i%6,Math.floor(i/6)%6,i*9131,25,true);if(p.passInfo)fast++;
+}
+console.log('Passes rapides',fast,'sur 144');
+assert.ok(fast>134);
 console.log('OK');
