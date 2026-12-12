@@ -16,7 +16,7 @@ Le premier botté d’envoi est attribué au hasard. Si Flo reçoit, KO joue la 
 
 Les Rouges ne marquent jamais. Flo peut gagner deux points sur une sûreté et trois sur un placement de son botteur. Aucun touché n’est possible. Les XP sont calculés séparément. Le menu pause explique le pointage, affiche les statistiques et permet de recommencer.
 
-La partie et le record sont conservés dans ce navigateur. Le jeu peut fonctionner sans connexion après le premier chargement complet sur GitHub Pages. Aucune inscription, bibliothèque externe au chargement ou télémétrie.
+La partie et le record sont conservés dans ce navigateur. Le lien de jeu habituel vérifie les mises à jour à l’ouverture, au retour dans l’onglet et quand la connexion revient. La nouvelle version prend le relais après la sauvegarde du jeu en cours. Sans connexion ou si un téléchargement échoue, la dernière version complète reste jouable après la première installation. Aucune inscription, bibliothèque externe au chargement ou télémétrie.
 
 ## Appels de pression
 
@@ -45,7 +45,7 @@ Le jeu est un site statique sans compilation. Pour jouer localement, exécuter `
 - `rules.js` gère les essais, le chronomètre, le pointage et les séries de KO.
 - `field.js` dessine le terrain, les joueurs et les animations sur canevas.
 - `game.js` et `sound.js` gèrent les commandes, les reprises, les sons et la sauvegarde.
-- `sw.js` met les fichiers de jeu en cache. Changer sa version à chaque publication qui modifie ces fichiers.
+- `sw.js` met les fichiers de jeu en cache. À chaque publication du jeu, changer `VERSION` et ajouter les nouvelles ressources à `assets`. Le changement de contrôleur déclenche un seul rechargement. Le lien [actualiser](https://kcote84.github.io/flo-defense/actualiser.html) reste disponible si un navigateur conserve une version antérieure à la 1.1.3 sans vérifier le serveur.
 
 ## Crédits
 

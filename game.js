@@ -25,6 +25,12 @@ g.stats.INC??=0;g.stats.dry??=0;g.stats.throws??=g.stats.INT;
 g.stage=g.phase==='call'&&[1,2,3].includes(g.stage)?g.stage:1;
 let active=null,lastSim=null,staticFrame=null,paused=false,prev=performance.now(),painted=0,wall=0;
 const persist=()=>store(slot,g);
+let updateReady=false,reloading=false;
+function applyUpdate(){
+  if(!updateReady||reloading||active||paused||document.hidden)return;
+  reloading=true;
+  location.reload();
+}
 const numbers=(stats)=>'<div class="statrow">'+stats.map(([key,value])=>'<div class="stat"><span>'+key+'</span><b>'+value+'</b></div>').join('')+'</div>';
 function defenseStats(){
   const s=g.stats;
@@ -263,7 +269,8 @@ function render(){
   }else if(g.phase==='offense')showOffense();
   else if(g.phase==='interval')showInterval();
   else if(g.phase==='final')showFinal();
-  persist();if(!$('gameview').hidden){field.resize();paint()}
+  persist();applyUpdate();
+  if(!$('gameview').hidden){field.resize();paint()}
 }
 function waitForPlay(replay){
   const snap=replay?lastSim:G.simulate(g.form,g.play,g.seed,g.spot,g.stats.dry>=2);
@@ -384,7 +391,7 @@ function pause(){
   if(paused)return;
   paused=true;G.toggle(false);menuPage('menu');dlg.showModal();
 }
-function resume(){dlg.close();paused=false;G.toggle(audio);prev=performance.now()}
+function resume(){dlg.close();paused=false;G.toggle(audio);prev=performance.now();queueMicrotask(applyUpdate)}
 dlg.addEventListener('cancel',e=>{e.preventDefault();resume()});
 dlg.addEventListener('click',e=>{
   const k=e.target.closest('button')?.dataset.menu;if(!k)return;
@@ -403,5 +410,33 @@ new ResizeObserver(()=>{field.resize();paint()}).observe($('pitch'));
 document.fonts.ready.then(()=>paint());
 buildCalls();soundUI();render();
 requestAnimationFrame(animate);
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  const sw=navigator.serviceWorker;
+  let controller=typeof floWorkerAtOpen==='undefined'?sw.controller:floWorkerAtOpen;
+  let checking=false;
+  function changed(){
+    if(sw.controller&&sw.controller!==controller){
+      // La première installation n’a aucune ancienne version à remplacer.
+      if(controller)updateReady=true;
+      controller=sw.controller;
+    }
+    applyUpdate();
+  }
+  async function check(){
+    changed();
+    if(checking||reloading||document.hidden||!navigator.onLine)return;
+    checking=true;
+    try{
+      const reg=await sw.register('./sw.js',{updateViaCache:'none'});
+      if(reg.active&&!reg.installing&&!reg.waiting)await reg.update();
+    }catch{
+      // En cas de coupure, la partie continue avec la version locale.
+    }finally{checking=false}
+  }
+  sw.addEventListener('controllerchange',changed);
+  window.addEventListener('online',check);
+  window.addEventListener('pageshow',e=>{if(e.persisted)check()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+  check();
+}
 })();
