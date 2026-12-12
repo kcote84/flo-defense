@@ -16,6 +16,11 @@ const arraySeed=()=>{const buf=new Uint32Array(1);crypto.getRandomValues(buf);re
 let g=load(slot,null),audio=load(pref,true);
 if(!g||!g.stats||g.q<1||g.q>4||!G.fronts[g.form]||!G.plays[g.play]||g.phase==='punt'){g=G.fresh()}
 if(!Number.isInteger(g.seed))g.seed=arraySeed();
+// Les parties antérieures débutaient toujours en défense.
+if(g.receiveFirst==null){
+  g.receiveFirst=false;
+  if((g.phase==='interval'&&g.q===3)||(g.phase==='offense'&&g.report?.kind==='fg'))g.next='kickoff';
+}
 g.stats.INC??=0;g.stats.dry??=0;g.stats.throws??=g.stats.INT;
 g.stage=g.phase==='call'&&[1,2,3].includes(g.stage)?g.stage:1;
 let active=null,lastSim=null,staticFrame=null,paused=false,prev=performance.now(),painted=0,wall=0;
@@ -103,8 +108,10 @@ function buildCalls(){
 }
 function view(mode){
   const pick=mode==='select';
+  $('shell').dataset.phase=g.phase;
+  $('kickoff').hidden=mode!=='kickoff';
   $('pick').hidden=!pick;
-  $('gameview').hidden=pick;
+  $('gameview').hidden=pick||mode==='kickoff';
   $('prebar').hidden=mode!=='ready';
   $('gameview').dataset.view=mode;
   $('shell').dataset.step=pick?g.stage:3;
@@ -147,6 +154,7 @@ function summary(eyebrow,label,text,detail=''){
 const metrics=list=>'<div class="detail">'+numbers(list)+'</div>';
 function nextLabel(){
   if(g.clock===0)return g.q===4?'Bilan du match':g.q===2?'Mi-temps':'Fin du quart';
+  if(g.next==='kickoff')return 'Kickoff';
   return g.next==='punt'?'Voir le punt':g.next==='ko'?'Simuler l’attaque':'Prochain essai';
 }
 function periods(){
@@ -183,28 +191,33 @@ function showResult(){
   const label=g.clock===0?'Fin du '+ordinal(g.q)+' quart':g.next==='ko'?'À KO de jouer':downText();
   if(g.next==='ko')situation(r.safety?'Coup de pied de sûreté':'Revirement',g.ourBall,'FLO');
   let msg=penaltyText();
-  if(g.clock===0&&g.q%2===0)msg=g.q===2?'C’est la mi-temps. KO va recevoir le ballon au retour.':'Plus une seconde au cadran. La défensive a fini son quart de travail.';
+  if(g.clock===0&&g.q%2===0)msg=g.q===2?(g.receiveFirst?'C’est la mi-temps. Les Rouges recevront le ballon au retour.':'C’est la mi-temps. KO va recevoir le ballon au retour.'):'Plus une seconde au cadran. La défensive a fini son quart de travail.';
   summary((g.warning?'Avertissement de 2 min · ':'')+G.fronts[r.form].name+' · '+G.plays[r.play].name,label,msg,
     metrics([['Jeu',r.time.toFixed(1).replace('.',',')+' s'],['Pertes',g.stats.loss+' v'],['Défense','+'+r.value+' XP']]));
   action(nextLabel(),'next',r.rev===2);
   $('status').textContent=headline+' '+detail+' '+label;
+}
+function coachQuote(text){
+  return '<div class="narrator"><img id="coach" alt="Coach KO" src="assets/ko.png"><p class="quote">'+text+'</p></div>';
 }
 function showOffense(){
   const m=g.report,fg=m.kind==='fg';
   const again=g.clock===0?'Fin du '+ordinal(g.q)+' quart':'Prochaine série · '+teamSpot(g.spot);
   banner(title('L’attaque de KO',fg?'+3 points':'0 point',m.comment||count(m.plays,'jeu')+' en '+clock(m.time)));
   situation('Série de KO',m.start,'FLO');
-  const coach='<div class="narrator"><img id="coach" alt="Coach KO" src="assets/ko.svg"><p class="quote">'+m.text+'</p></div>';
   const vals=metrics([['Jeux',m.plays],['Verges',(m.gain>0?'+':'')+m.gain],['Temps',clock(m.time)]]);
-  content('<div class="info"><div class="eyebrow">'+(m.cut?'Changement de quart · ':'')+again+'</div><h2>'+reports[m.kind]+'</h2></div>'+coach+vals);
-  action(g.clock===0?nextLabel():'Retour en défense');
+  content('<div class="info"><div class="eyebrow">'+(m.cut?'Changement de quart · ':'')+again+'</div><h2>'+reports[m.kind]+'</h2></div>'+coachQuote(m.text)+vals);
+  action(g.clock===0||fg?nextLabel():'Retour en défense');
   $('status').textContent=reports[m.kind]+' '+m.text;
 }
 function showInterval(){
   const half=g.q===3;
   banner(title(half?'Pause du vestiaire':'On change de côté',half?'Mi-temps':ordinal(g.q)+' quart',g.score+' – 0'));
-  situation(half?'KO reçoit le ballon':'Changement de quart',null);
-  summary('Fin du '+ordinal(g.q-1)+' quart',half?'Respire un peu':'On continue',half?'Les Rouges bottent le ballon à Flo. KO dit qu’il a fait des ajustements.':'La série reprend au même endroit. '+(g.next==='ko'?'KO récupère le ballon.':g.next==='punt'?'Les Rouges vont dégager.':'Au tour de la défense.'),
+  const kick=g.next==='kickoff',receive=half&&!g.receiveFirst;
+  situation(kick?(receive?'KO reçoit le ballon':'Les Rouges reçoivent le ballon'):'Changement de quart',null);
+  const message=kick?(receive?'Les Rouges bottent le ballon à Flo. KO dit qu’il a fait des ajustements.':'Flo botte le ballon aux Rouges. À ta défense de jouer !')
+    :'La série reprend au même endroit. '+(g.next==='ko'?'KO récupère le ballon.':g.next==='punt'?'Les Rouges vont dégager.':'Au tour de la défense.');
+  summary('Fin du '+ordinal(g.q-1)+' quart',half?'Respire un peu':'On continue',message,
     '<div class="detail">'+periods()+'</div>');
   action(nextLabel());
 }
@@ -228,6 +241,12 @@ function paint(){
 }
 function render(){
   score();slug();banner();staticFrame=null;
+  if(g.phase==='kickoff'){
+    view('kickoff');content();
+    $('status').textContent=$('kickoff').textContent;
+    active={kind:'kickoff',time:0,speed:1,duration:1.25};
+    persist();return;
+  }
   if(g.phase!=='call')view(g.phase==='result'||g.phase==='puntResult'?'still':'info');
   if(g.phase==='call'){
     view(g.stage===3?'ready':'select');content();action('Lancer le jeu','play');
@@ -244,7 +263,6 @@ function render(){
   }else if(g.phase==='offense')showOffense();
   else if(g.phase==='interval')showInterval();
   else if(g.phase==='final')showFinal();
-  $('shell').dataset.phase=g.phase;
   persist();if(!$('gameview').hidden){field.resize();paint()}
 }
 function waitForPlay(replay){
@@ -276,12 +294,13 @@ function playOffense(){
   staticFrame=null;slug();banner(title('Attaque de Flo','KO réfléchit…','Ça peut être long.'));
   $('quarter').textContent=ordinal(q0)+' quart';$('time').textContent=clock(clock0);
   situation('Attaque de Flo',start,'FLO');
-  content('<div class="narrator"><img id="coach" src="assets/ko.svg" alt="Coach KO"><p class="quote">J’ai un jeu qui va marcher cette fois.</p></div><div class="liveDots"><i></i><i></i><i></i></div>');
+  content(coachQuote('J’ai un jeu qui va marcher cette fois.')+'<div class="liveDots"><i></i><i></i><i></i></div>');
   action('Voir le résultat');
 }
 function finishActive(){
   const a=active;active=null;
   if(!a)return;
+  if(a.kind==='kickoff'){advance();return}
   if(a.kind==='sim'){
     G.settleDefense(g,a.snap);
     if(['FUMBLE','INT'].includes(g.last.type)||g.last.safety)sound('turn');
@@ -299,11 +318,14 @@ function next(){
   if(g.phase==='call'){if(g.stage===3)waitForPlay(false);return}
   sound('call');
   if(g.phase==='final'){newMatch();return}
+  advance();
+}
+function advance(){
   if(g.next==='call'&&g.clock!==0)g.seed=arraySeed();
   G.advance(g);
   if(g.phase==='call')g.stage=1;
   if(g.phase==='punt')playPunt();
-  else if(g.phase==='offense'){persist();playOffense()}
+  else if(g.phase==='offense'){persist();playOffense();field.resize();paint()}
   else{if(g.phase==='final')sound('win');render()}
 }
 function animate(now){
@@ -337,7 +359,7 @@ function animate(now){
         $('time').textContent=clock(Math.max(0,g.clock-Math.floor(g.punt.seconds*ratio)));
       }
       if(ratio===1){finishActive()}
-      else if(a.kind!=='ko'&&now-painted>=1000/65){painted=now;paint()}
+      else if(a.kind!=='ko'&&a.kind!=='kickoff'&&now-painted>=1000/65){painted=now;paint()}
     }else if(g.phase==='call'&&g.stage===3&&now-painted>72){painted=now;paint()}
   }
   requestAnimationFrame(animate);
@@ -348,7 +370,7 @@ function menuPage(page){
   const s=g.stats;
   let html;
   if(page==='rules'){
-    html='<h2>Comment jouer</h2><p>Tu diriges les mauves. Choisis ta formation, ton blitz, puis lance le jeu. Les flèches jaunes montrent les couloirs de pression. La ligne bleue indique la mêlée et la jaune, le premier essai.</p><p><b>OLB Blitz</b> attaque le flanc. <b>DBL A Gap</b> vise les deux côtés du centre. En <b>Cover 0</b>, six attaquent et cinq couvrent en homme à homme. <b>CB Blitz</b> et <b>SS Blitz</b> envoient un demi de coin ou un demi de sûreté. <b>LB Cross</b> croise les secondeurs.</p><p>Les lancers des Rouges finissent au sol ou dans les mains des mauves. Une passe incomplète arrête le cadran, consomme un essai et vaut 65 XP.</p><p>Un TFL est un plaqué pour perte sur une course. Une INT ou un échappé donne le ballon à KO. Au quatrième essai, les Rouges dégagent. Une sûreté vaut 2 points, un placement 3. Ici, personne ne marque de touché.</p><p>Quatre quarts de 15 minutes. Le temps entre les essais et les séries de KO est accéléré. À la mi-temps, KO reçoit le ballon.</p><p>XP de défense · 100 par sack, 110 par TFL, 260 par échappé, 300 par INT. Bonus de 10 par verge perdue, 150 par punt et 200 par sûreté.</p>'+btn('menu','Retour',true);
+    html='<h2>Comment jouer</h2><p>Tu diriges les mauves. Choisis ta formation, ton blitz, puis lance le jeu. Les flèches jaunes montrent les couloirs de pression. La ligne bleue indique la mêlée et la jaune, le premier essai.</p><p><b>OLB Blitz</b> attaque le flanc. <b>DBL A Gap</b> vise les deux côtés du centre. En <b>Cover 0</b>, six attaquent et cinq couvrent en homme à homme. <b>CB Blitz</b> et <b>SS Blitz</b> envoient un demi de coin ou un demi de sûreté. <b>LB Cross</b> croise les secondeurs.</p><p>Les lancers des Rouges finissent au sol ou dans les mains des mauves. Une passe incomplète arrête le cadran, consomme un essai et vaut 65 XP.</p><p>Un TFL est un plaqué pour perte sur une course. Une INT ou un échappé donne le ballon à KO. Au quatrième essai, les Rouges dégagent. Une sûreté vaut 2 points, un placement 3. Ici, personne ne marque de touché.</p><p>Quatre quarts de 15 minutes. Le temps entre les essais et les séries de KO est accéléré. Un tirage au sort détermine qui reçoit le premier botté d’envoi. L’autre équipe reçoit celui de la deuxième demie.</p><p>XP de défense · 100 par sack, 110 par TFL, 260 par échappé, 300 par INT. Bonus de 10 par verge perdue, 150 par punt et 200 par sûreté.</p>'+btn('menu','Retour',true);
   }else if(page==='confirm'){
     html='<h2>Recommencer ?</h2><p>La partie en cours sera remplacée. Ton meilleur pointage restera sur cet appareil.</p>'+btn('new','Nouvelle partie',true)+btn('menu','Annuler');
   }else{

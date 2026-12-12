@@ -6,6 +6,8 @@ Du football arcade en français québécois. Tu diriges la défense mauve pendan
 
 ## Comment jouer
 
+Le premier botté d’envoi est attribué au hasard. Si Flo reçoit, KO joue la première série. À la mi-temps, l’autre équipe reçoit. Les envois, y compris ceux qui suivent un placement réussi, affichent simplement « Kickoff en cours… ».
+
 1. Choisis une des six formations sur le premier écran. En plus des fronts 3–4 Odd et 4–3 Over, tu peux jouer le Nickel 4–2, le Nickel 3–3, le Nickel Mug ou le Big Nickel.
 2. Choisis l’un des six blitz sur le deuxième écran. Chaque combinaison a son propre schéma. Reviens en arrière avec la flèche avant de lancer le jeu si tu changes d’idée.
 3. Sur le terrain, lance le jeu. Les flèches jaunes montrent les couloirs d’attaque. En Cover 0, les pointillés bleus indiquent les affectations individuelles. La ligne bleue indique la mêlée et la jaune indique le premier essai.

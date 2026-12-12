@@ -59,11 +59,17 @@ const jokes={
     'KO avait un plan pour les deux dernières minutes. Il lui en fallait trois.'
   ]
 };
-function fresh(){
-  return {q:1,clock:900,score:0,periods:[0,0,0,0],spot:25,down:1,line:35,form:0,play:0,
-    phase:'call',next:null,ourBall:0,report:null,last:null,punt:null,warning:false,
+function openHalf(g){
+  const receive=g.q===1?g.receiveFirst:!g.receiveFirst;
+  g.spot=25;g.line=35;g.down=1;g.ourBall=receive?roll(25,33):0;
+  g.phase='kickoff';g.next=receive?'ko':'call';
+}
+function fresh(receiveFirst=Math.random()<.5){
+  const g={q:1,clock:900,score:0,periods:[0,0,0,0],form:0,play:0,
+    receiveFirst,report:null,last:null,punt:null,warning:false,
     stats:{SACK:0,INT:0,FUMBLE:0,TFL:0,INC:0,dry:0,throws:0,loss:0,points:0,snaps:0,punts:0,drives:0,fg:0,safety:0,koGive:0},
     used:{},start:Date.now()};
+  openHalf(g);return g;
 }
 function points(g,n){g.score+=n;g.periods[g.q-1]+=n}
 function elapse(g,n,dead=false){
@@ -158,17 +164,19 @@ function offense(g){
   g.stats.drives++;
   g.report={start,kind,comment,plays,gain:dest-start,time:duration,text:joke(g,kind),q0,clock0,cut};
   g.spot=clamp(newSpot,1,94);g.line=Math.min(100,g.spot+10);g.down=1;
-  g.next='call';g.phase='offense';return g.report;
+  g.next=kind==='fg'?'kickoff':'call';g.phase='offense';return g.report;
 }
 function advance(g){
   if(g.clock===0){
     if(g.q===4){g.phase='final';return}
     g.phase='interval';g.q++;g.clock=900;g.warning=false;
-    if(g.q===3){g.next='ko';g.ourBall=roll(25,33)}
+    if(g.q===3)g.next='kickoff';
     return;
   }
   g.warning=false;
-  if(g.next==='ko')offense(g);
+  if(g.phase==='interval'&&g.q===3)openHalf(g);
+  else if(g.next==='kickoff'){g.phase='kickoff';g.next='call'}
+  else if(g.next==='ko')offense(g);
   else if(g.next==='punt')makePunt(g);
   else{g.phase='call';g.next=null}
 }

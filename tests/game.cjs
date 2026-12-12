@@ -69,6 +69,40 @@ console.log('Jeux',total,types,'Contacts OL',blocks);
 const stats={snaps:0,punts:0,drives:0,fg:0,score:0,safety:0};
 let max=0,empty=0;
 Math.random=G.rng(94187844);
+// Les deux demies commencent par un envoi sans jeu, XP ou temps écoulé.
+for(const receive of [false,true]){
+  const g=G.fresh(receive);
+  for(const half of [1,3]){
+    const ko=half===1?receive:!receive;
+    if(half===3){
+      Object.assign(g,{phase:'result',q:2,clock:0,down:4,next:'punt',spot:6,line:35});
+      G.advance(g);
+      assert.equal(g.phase,'interval');assert.equal(g.next,'kickoff');
+      G.advance(g);
+    }
+    assert.equal(g.phase,'kickoff');assert.equal(g.next,ko?'ko':'call');
+    assert.equal(g.clock,900);assert.equal(g.q,half);
+    assert.equal(g.down,1);assert.equal(g.stats.punts,0);assert.equal(g.stats.points,0);
+    G.advance(g);
+    assert.equal(g.phase,ko?'offense':'call');
+    if(ko){
+      assert.equal(g.report.clock0,900);assert.equal(g.report.q0,half);
+      assert.ok(g.report.start>=25&&g.report.start<=33);
+    }else{
+      assert.equal(g.spot,25);assert.equal(g.line,35);assert.equal(g.clock,900);
+    }
+  }
+}
+// Un placement à la fin d’un quart ne déclenche jamais deux envois.
+for(const q of [1,2,3,4]){
+  const g=G.fresh(false);
+  Object.assign(g,{q,clock:0,phase:'offense',next:'kickoff'});
+  G.advance(g);
+  if(q===4){assert.equal(g.phase,'final');continue}
+  assert.equal(g.phase,'interval');
+  G.advance(g);assert.equal(g.phase,'kickoff');
+  G.advance(g);assert.equal(g.phase,q===2?'offense':'call');
+}
 for(let i=0;i<300;i++){
   let g=G.fresh(),n=0;
   const q=new Set(),seen=new Set();
@@ -91,12 +125,21 @@ for(let i=0;i<300;i++){
       G.finishPunt(g);
       assert.ok(g.ourBall>0&&g.ourBall<100);
     }else{
-      const before=g.score;
+      const before=g.score,phase=g.phase,upNext=g.next,punts=g.stats.punts;
       G.advance(g);
+      if(phase==='kickoff'){
+        assert.equal(g.stats.punts,punts);
+        assert.equal(g.phase,upNext==='ko'?'offense':'call');
+        if(g.phase==='call')assert.equal((4-g.q)*900+g.clock,t);
+      }
+      if(phase==='offense'&&upNext==='kickoff'&&g.phase!=='interval'&&g.phase!=='final'){
+        assert.equal(g.phase,'kickoff');assert.equal(g.next,'call');
+      }
       if(g.phase==='offense'){
         seen.add(g.report.kind);
         assert.ok(['punt','int','lost','miss','downs','fg','expired'].includes(g.report.kind));
         assert.equal(g.score-before,g.report.kind==='fg'?3:0);
+        assert.equal(g.next,g.report.kind==='fg'?'kickoff':'call');
         assert.ok(g.report.text?.length);
       }
     }
@@ -113,17 +156,18 @@ for(let i=0;i<300;i++){
   max=Math.max(max,g.score);empty+=Number(g.score===0);
 }
 console.log('Moyennes sur 300 matchs',Object.fromEntries(Object.entries(stats).map(([k,v])=>[k,+(v/300).toFixed(2)])),{max,empty});
-let s=G.fresh();
+function onDefense(){const g=G.fresh(false);G.advance(g);return g}
+let s=onDefense();
 for(let i=1;i<=3;i++){
  G.settleDefense(s,{finish:{type:'SACK',delta:-5,safety:false,time:2.3}});
  assert.equal(s.spot,25-i*5);assert.equal(s.line-s.spot,10+i*5);
  G.advance(s);
 }
 assert.equal(s.phase,'punt');assert.equal(s.down,4);
-s=G.fresh();s.spot=3;
+s=onDefense();s.spot=3;
 G.settleDefense(s,{finish:{type:'TFL',delta:-3,safety:true,time:2.5}});
 assert.equal(s.score,2);assert.equal(s.next,'ko');
-s=G.fresh();
+s=onDefense();
 for(let d=1;d<=3;d++){
  const clock=s.clock;G.settleDefense(s,{finish:{type:'INC',delta:0,safety:false,time:2}});
  assert.equal(s.spot,25);assert.equal(s.down,d+1);assert.equal(s.clock,clock-4);
